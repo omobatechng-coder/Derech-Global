@@ -1,5 +1,13 @@
 # Derech Global — Owner Handover, Deployment & Operations Manual
 
+## 0. Live Global HTTPS Preview (Part 23)
+- **Live Global Website URL:** https://derech-global-preview.onrender.com
+- **Hosting Platform:** Render (`srv-dcg7d8ec6qcc73dtqt0g`, Node.js runtime, Oregon region)
+- **Render Dashboard:** https://dashboard.render.com/web/srv-dcg7d8ec6qcc73dtqt0g
+- **Database:** Managed PostgreSQL 16 (isolated `derech_global` schema — zero interference with any other app)
+- **Continuous Deployment:** Connected to `https://github.com/omobatechng-coder/Derech-Global` (`main` branch, `autoDeploy: yes`). Every push to `main` automatically rebuilds, pushes schema updates, seeds idempotently, verifies `/api/health`, and updates the live HTTPS URL.
+- **Staging SEO Guard:** `IS_PREVIEW_STAGING="true"` currently sets `X-Robots-Tag: noindex, nofollow` and `robots.txt` Disallow `/` so staging does not pollute search engines. When attaching your custom production domain, set `IS_PREVIEW_STAGING="false"`, `SEED_PREVIEW_ACCOUNTS="false"`, and update `NEXT_PUBLIC_APP_URL` in Render Environment Variables.
+
 ## 1. Complete Business Ownership
 Derech Global retains 100% ownership of:
 - **Source Code:** Hosted in your GitHub repository (`omobatechng-coder/Derech-Global`).

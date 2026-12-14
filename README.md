@@ -3,6 +3,7 @@
 **Tagline:** *Paving Global Paths for Careers and Businesses.*  
 **Operating Headquarters:** Lagos State, Nigeria (Nationwide & International Coverage)  
 **Official Public WhatsApp Desk:** `+2349068416416` ([https://wa.me/2349068416416](https://wa.me/2349068416416))  
+**Live Global HTTPS Preview:** [https://derech-global-preview.onrender.com](https://derech-global-preview.onrender.com) *(Render Cloud • Auto-deploys on push to `main`)*  
 
 Built with **100% visual and interactive fidelity** to the supplied `skillhunt-master` Bootstrap 4/SCSS design system on a full-stack **Next.js (App Router, TypeScript) + PostgreSQL (Prisma ORM)** architecture with **$0/year recurring plugin licensing**.
 

@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, requireStaffPermission } from '@/lib/auth';
+import { hashPassword, requireStaffPermission, requireUser } from '@/lib/auth';
 import { PERMISSIONS } from '@/lib/permissions';
 import { writeAuditLog } from '@/lib/audit';
 import { slugify } from '@/lib/jobs';
 
 export async function POST(req: Request) {
   try {
+    const sessionUser = await requireUser();
+    if (!sessionUser.isStaff) {
+      return NextResponse.json({ error: 'Insufficient role permissions.' }, { status: 403 });
+    }
     const body = await req.json();
     const { action, payload = {} } = body;
 
