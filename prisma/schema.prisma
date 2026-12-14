@@ -1,0 +1,702 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// 1. AUTHENTICATION, RBAC & SAFEGUARDS
+// ---------------------------------------------------------------------------
+
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique // SUPER_ADMIN, WEBSITE_MANAGER, RECRUITMENT_MANAGER, RECRUITMENT_OFFICER, HR_SCREENER, CONTENT_EDITOR, FINANCE_OFFICER, CUSTOMER_SUPPORT, CANDIDATE, EMPLOYER
+  name        String
+  description String?
+  isStaff     Boolean  @default(false)
+  permissions Json     @default("[]") // Array of permission keys, editable by Owner
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  fullName         String
+  phone            String?
+  roleId           String
+  role             Role      @relation(fields: [roleId], references: [id])
+  isActive         Boolean   @default(true)
+  isSuspended      Boolean   @default(false)
+  emailVerified    Boolean   @default(false)
+  twoFactorEnabled Boolean   @default(false)
+  twoFactorSecret  String?
+  lastLoginAt      DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sessions           Session[]
+  candidateProfile   CandidateProfile?
+  employerProfile    EmployerProfile?
+  serviceOrders      ServiceOrder[]
+  savedJobs          SavedJob[]
+  jobAlerts          JobAlert[]
+  notifications      Notification[]
+  storedFiles        StoredFile[]
+  auditLogs          AuditLog[]
+  consentRecords     ConsentRecord[]
+  deletionRequests   DeletionRequest[]
+  invoices           Invoice[]
+  recordedPayments   Payment[]         @relation("PaymentRecorder")
+  verifiedEmployers  EmployerProfile[] @relation("EmployerVerifier")
+  approvedJobs       Job[]             @relation("JobApprover")
+  sharedApplications Application[]     @relation("ApplicationSharer")
+  applicationNotes   ApplicationNote[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorEmail  String
+  action      String   // CREATE, UPDATE, DELETE, RESTORE, APPROVE, REJECT, SHARE_SHORTLIST, LOGIN, EXPORT, CONFIG_CHANGE
+  entityType  String
+  entityId    String?
+  summary     String
+  beforeJson  Json?
+  afterJson   Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model StoredFile {
+  id           String   @id @default(cuid())
+  originalName String
+  storedKey    String   @unique
+  mimeType     String
+  sizeBytes    Int
+  ownerUserId  String?
+  owner        User?    @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  entityType   String   // CANDIDATE_CV, CANDIDATE_CERT, EMPLOYER_CAC, SERVICE_INPUT, SERVICE_DELIVERABLE, PAYMENT_RECEIPT
+  entityId     String?
+  isPrivate    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// ---------------------------------------------------------------------------
+// 2. OWNER-CONTROLLED SITE SETTINGS, CMS & CONTENT
+// ---------------------------------------------------------------------------
+
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String   @db.Text
+  group       String   @default("general") // general, whatsapp, branding, payments, seo, email, homepage
+  label       String?
+  isSecret    Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+}
+
+model CmsPage {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  title           String
+  subtitle        String?
+  heroBreadcrumb  String?
+  contentHtml     String    @db.Text
+  metaTitle       String?
+  metaDescription String?
+  isPublished     Boolean   @default(true)
+  isSystem        Boolean   @default(false)
+  showInNav       Boolean   @default(false)
+  showInFooter    Boolean   @default(false)
+  sortOrder       Int       @default(0)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model BlogPost {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  title           String
+  excerpt         String    @db.Text
+  contentHtml     String    @db.Text
+  category        String    @default("Career Advice")
+  coverImage      String?
+  authorName      String    @default("Derech Global Editorial")
+  tags            Json      @default("[]")
+  metaTitle       String?
+  metaDescription String?
+  isPublished     Boolean   @default(true)
+  publishedAt     DateTime  @default(now())
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Testimonial {
+  id          String    @id @default(cuid())
+  clientName  String
+  clientRole  String
+  company     String?
+  content     String    @db.Text
+  avatarUrl   String?
+  isVerified  Boolean   @default(true)
+  isPublished Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model FaqItem {
+  id          String    @id @default(cuid())
+  category    String    @default("General")
+  question    String
+  answer      String    @db.Text
+  sortOrder   Int       @default(0)
+  isPublished Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// 3. CAREER DEVELOPMENT SERVICES & ORDERS
+// ---------------------------------------------------------------------------
+
+model CareerService {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  title            String
+  category         String         @default("CV & Documents")
+  shortDescription String         @db.Text
+  description      String         @db.Text
+  benefits         Json           @default("[]")
+  targetAudience   String
+  priceNgn         Int
+  priceUsd         Int?
+  deliveryDays     Int            @default(3)
+  requirements     Json           @default("[]")
+  faqs             Json           @default("[]")
+  iconClass        String         @default("flaticon-resume")
+  isPackage        Boolean        @default(false)
+  isFeatured       Boolean        @default(false)
+  isActive         Boolean        @default(true)
+  sortOrder        Int            @default(0)
+  deletedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  orders           ServiceOrder[]
+}
+
+model DiscountCode {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  discountType String    @default("PERCENT") // PERCENT, FIXED_NGN
+  value        Int
+  appliesTo    String    @default("ALL") // ALL, CAREER_SERVICES, JOB_LISTINGS
+  maxUses      Int?
+  usedCount    Int       @default(0)
+  expiresAt    DateTime?
+  isActive     Boolean   @default(true)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model ServiceOrder {
+  id                String        @id @default(cuid())
+  orderNumber       String        @unique
+  serviceId         String
+  service           CareerService @relation(fields: [serviceId], references: [id])
+  userId            String?
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName      String
+  customerEmail     String
+  customerPhone     String
+  targetRole        String?
+  targetCountry     String?
+  experienceLevel   String?
+  notes             String?       @db.Text
+  intakeData        Json          @default("{}")
+  uploadedFileId    String?
+  deliverableFileId String?
+  subtotalNgn       Int
+  discountCode      String?
+  discountAmountNgn Int           @default(0)
+  totalAmountNgn    Int
+  currency          String        @default("NGN")
+  paymentMethod     String        @default("PAYSTACK") // PAYSTACK, FLUTTERWAVE, BANK_TRANSFER
+  paymentStatus     String        @default("UNPAID") // UNPAID, PAID, REFUNDED
+  orderStatus       String        @default("ORDER_RECEIVED") // ORDER_RECEIVED, IN_PROGRESS, DRAFT_READY, REVISION_REQUESTED, COMPLETED, CANCELLED
+  assignedStaffName String?
+  adminNotes        String?       @db.Text
+  deletedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([customerEmail])
+  @@index([orderStatus])
+}
+
+// ---------------------------------------------------------------------------
+// 4. RECRUITMENT & JOB MARKETPLACE
+// ---------------------------------------------------------------------------
+
+model JobCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  iconClass String   @default("flaticon-career")
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  jobs      Job[]
+  alerts    JobAlert[]
+}
+
+model JobPricingTier {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String   @db.Text
+  priceNgn     Int
+  durationDays Int      @default(30)
+  isFeatured   Boolean  @default(false)
+  isUrgent     Boolean  @default(false)
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}
+
+model EmployerProfile {
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName        String
+  slug               String    @unique
+  logoUrl            String?
+  industry           String?
+  companySize        String?
+  website            String?
+  country            String    @default("Nigeria")
+  state              String    @default("Lagos")
+  city               String?
+  address            String?
+  description        String?   @db.Text
+  cacNumber          String?
+  verificationDocId  String?
+  verificationStatus String    @default("PENDING") // PENDING, VERIFIED, REJECTED
+  verificationNotes  String?   @db.Text
+  verifiedAt         DateTime?
+  verifiedById       String?
+  verifiedBy         User?     @relation("EmployerVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  isFeatured         Boolean   @default(false)
+  isSuspended        Boolean   @default(false)
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  jobs                       Job[]
+  managedRecruitmentRequests ManagedRecruitmentRequest[]
+  subscriptions              EmployerSubscription[]
+  quotations                 Quotation[]
+  invoices                   Invoice[]
+}
+
+model Job {
+  id                  String           @id @default(cuid())
+  slug                String           @unique
+  employerId          String?
+  employer            EmployerProfile? @relation(fields: [employerId], references: [id], onDelete: SetNull)
+  employerDisplayName String
+  categoryId          String?
+  category            JobCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  title               String
+  description         String           @db.Text
+  requirements        String           @db.Text
+  responsibilities    String?          @db.Text
+  industry            String
+  country             String           @default("Nigeria")
+  state               String           @default("Lagos")
+  city                String?
+  locationDisplay     String
+  workMode            String           @default("ONSITE") // ONSITE, HYBRID, REMOTE
+  employmentType      String           @default("FULL_TIME") // FULL_TIME, PART_TIME, CONTRACT, TEMPORARY, INTERNSHIP, GRADUATE_TRAINEE, REMOTE, FREELANCE
+  careerLevel         String           @default("Mid-Level") // Entry-Level, Graduate/NYSC, Mid-Level, Senior, Executive
+  experienceMinYears  Int              @default(0)
+  qualification       String?          // SSCE, OND, HND, BSc, MSc, PhD, Professional Certification
+  salaryMin           Int?
+  salaryMax           Int?
+  salaryCurrency      String           @default("NGN")
+  salaryDisclosed     Boolean          @default(false)
+  applicationMethod   String           @default("INTERNAL_ATS") // INTERNAL_ATS, EXTERNAL_OFFICIAL_URL
+  externalApplyUrl    String?
+  applicationDeadline DateTime
+  expiresAt           DateTime
+  sourceType          String           @default("DIRECT_EMPLOYER") // DIRECT_EMPLOYER, ADMIN_CURATED, PARTNER_AGENCY, INSTITUTIONAL, APPROVED_API
+  sourceName          String?
+  sourceUrl           String?
+  pricingTierSlug     String?
+  isFeatured          Boolean          @default(false)
+  isUrgent            Boolean          @default(false)
+  approvalStatus      String           @default("PENDING_APPROVAL") // DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, PAUSED, CLOSED, EXPIRED
+  rejectionReason     String?
+  duplicateHash       String?
+  viewsCount          Int              @default(0)
+  publishedAt         DateTime?
+  approvedAt          DateTime?
+  approvedById        String?
+  approvedBy          User?            @relation("JobApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  deletedAt           DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  applications Application[]
+  savedBy      SavedJob[]
+  reports      JobReport[]
+
+  @@index([approvalStatus, expiresAt])
+  @@index([country, state])
+  @@index([employmentType])
+  @@index([duplicateHash])
+}
+
+model CandidateProfile {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline             String?
+  bio                  String?   @db.Text
+  country              String    @default("Nigeria")
+  state                String    @default("Lagos")
+  city                 String?
+  highestQualification String?
+  yearsExperience      Int       @default(0)
+  qualifications       Json      @default("[]") // [{degree, institution, year}]
+  workExperience       Json      @default("[]") // [{title, company, period, summary}]
+  skills               Json      @default("[]") // ["Accounting", "Excel", ...]
+  professionalLinks    Json      @default("{}") // {linkedin, portfolio, github}
+  preferredLocations   Json      @default("[]")
+  preferredTypes       Json      @default("[]")
+  cvFileId             String?
+  certificateFileIds   Json      @default("[]")
+  profileCompletionPct Int       @default(20)
+  shareConsentGiven    Boolean   @default(false)
+  shareConsentAt       DateTime?
+  deletedAt            DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  applications Application[]
+}
+
+model ApplicationStatusConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  label     String
+  badgeTone String   @default("primary") // primary, info, warning, success, danger, secondary
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+model Application {
+  id                 String            @id @default(cuid())
+  jobId              String
+  job                Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidateId        String
+  candidate          CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  coverNote          String?           @db.Text
+  cvFileId           String?
+  statusKey          String            @default("APPLICATION_RECEIVED")
+  screeningStage     String            @default("INTERNAL_SCREENING") // INTERNAL_SCREENING, APPROVED_FOR_EMPLOYER, DECLINED_INTERNAL
+  internalRating     Int?              // 1..5
+  ratingCriteria     Json              @default("{}") // {experience, skills, presentation, cultureFit}
+  sharedWithEmployer Boolean           @default(false)
+  sharedAt           DateTime?
+  sharedById         String?
+  sharedBy           User?             @relation("ApplicationSharer", fields: [sharedById], references: [id], onDelete: SetNull)
+  employerStage      String?           // NEW_SHORTLIST, INTERVIEW_SCHEDULED, OFFERED, HIRED, NOT_SELECTED
+  consentConfirmed   Boolean           @default(true)
+  deletedAt          DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  notes ApplicationNote[]
+
+  @@unique([jobId, candidateId])
+  @@index([screeningStage, sharedWithEmployer])
+}
+
+model ApplicationNote {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  authorId      String
+  author        User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content       String      @db.Text
+  isInternal    Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+}
+
+model SavedJob {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, jobId])
+}
+
+model JobAlert {
+  id             String       @id @default(cuid())
+  userId         String?
+  user           User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String
+  keywords       String?
+  categoryId     String?
+  category       JobCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  location       String?
+  employmentType String?
+  frequency      String       @default("WEEKLY") // DAILY, WEEKLY
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+}
+
+model JobReport {
+  id            String   @id @default(cuid())
+  jobId         String
+  job           Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  reporterName  String?
+  reporterEmail String
+  reason        String
+  details       String   @db.Text
+  status        String   @default("OPEN") // OPEN, INVESTIGATING, RESOLVED, DISMISSED
+  adminNotes    String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// 5. MANAGED RECRUITMENT, SUBSCRIPTIONS & FINANCIAL SYSTEM
+// ---------------------------------------------------------------------------
+
+model ManagedRecruitmentRequest {
+  id              String          @id @default(cuid())
+  requestNumber   String          @unique
+  employerId      String?
+  employer        EmployerProfile? @relation(fields: [employerId], references: [id], onDelete: SetNull)
+  contactName     String
+  companyName     String
+  contactEmail    String
+  contactPhone    String
+  serviceType     String          // FULL_RECRUITMENT, CANDIDATE_SOURCING, APPLICATION_SCREENING, PRELIMINARY_INTERVIEWS, SHORTLISTING, BULK_RECRUITMENT, EXECUTIVE_SEARCH
+  roleTitle       String
+  vacanciesCount  Int             @default(1)
+  location        String
+  salaryBudget    String?
+  timeline        String?
+  requirements    String          @db.Text
+  status          String          @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, QUOTED, APPROVED, IN_PROGRESS, SHORTLIST_PRESENTED, PLACED, CANCELLED
+  placementNotes  String?         @db.Text
+  placedCount     Int             @default(0)
+  deletedAt       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  quotations Quotation[]
+}
+
+model Quotation {
+  id           String                    @id @default(cuid())
+  quoteNumber  String                    @unique
+  requestId    String
+  request      ManagedRecruitmentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  employerId   String?
+  employer     EmployerProfile?          @relation(fields: [employerId], references: [id], onDelete: SetNull)
+  lineItems    Json                      @default("[]") // [{description, qty, unitPriceNgn}]
+  subtotalNgn  Int
+  vatNgn       Int                       @default(0)
+  totalNgn     Int
+  terms        String                    @db.Text
+  validUntil   DateTime
+  status       String                    @default("SENT") // DRAFT, SENT, APPROVED, DECLINED
+  approvedAt   DateTime?
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+}
+
+model EmployerSubscriptionPlan {
+  id               String                 @id @default(cuid())
+  slug             String                 @unique
+  name             String
+  billingCycle     String                 // MONTHLY, QUARTERLY, ANNUAL
+  priceNgn         Int
+  jobPostsLimit    Int                    // -1 = unlimited
+  featuredLimit    Int                    @default(1)
+  benefits         Json                   @default("[]")
+  isActive         Boolean                @default(true)
+  sortOrder        Int                    @default(0)
+  subscriptions    EmployerSubscription[]
+  updatedAt        DateTime               @updatedAt
+}
+
+model EmployerSubscription {
+  id           String                   @id @default(cuid())
+  employerId   String
+  employer     EmployerProfile          @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  planId       String
+  plan         EmployerSubscriptionPlan @relation(fields: [planId], references: [id])
+  status       String                   @default("ACTIVE") // PENDING, ACTIVE, EXPIRED, CANCELLED
+  postsUsed    Int                      @default(0)
+  featuredUsed Int                      @default(0)
+  startsAt     DateTime                 @default(now())
+  endsAt       DateTime
+  createdAt    DateTime                 @default(now())
+}
+
+model Invoice {
+  id            String           @id @default(cuid())
+  invoiceNumber String           @unique
+  employerId    String?
+  employer      EmployerProfile? @relation(fields: [employerId], references: [id], onDelete: SetNull)
+  userId        String?
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName  String
+  customerEmail String
+  sourceType    String           // CAREER_SERVICE, JOB_LISTING, EMPLOYER_SUBSCRIPTION, MANAGED_RECRUITMENT
+  sourceId      String?
+  description   String
+  amountNgn     Int
+  currency      String           @default("NGN")
+  status        String           @default("UNPAID") // UNPAID, PARTIALLY_PAID, PAID, REFUNDED, VOID
+  dueDate       DateTime
+  paidAt        DateTime?
+  deletedAt     DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  payments Payment[]
+}
+
+model Payment {
+  id           String    @id @default(cuid())
+  invoiceId    String
+  invoice      Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reference    String    @unique
+  gateway      String    // PAYSTACK, FLUTTERWAVE, BANK_TRANSFER, MANUAL
+  amountNgn    Int
+  currency     String    @default("NGN")
+  status       String    @default("PENDING") // PENDING, SUCCESS, FAILED, REFUNDED
+  receiptUrl   String?
+  rawPayload   Json?
+  recordedById String?
+  recordedBy   User?     @relation("PaymentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  verifiedAt   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// 6. WHATSAPP ANALYTICS, PRIVACY (NDPA), NOTIFICATIONS & FEEDS
+// ---------------------------------------------------------------------------
+
+model WhatsAppClickEvent {
+  id               String   @id @default(cuid())
+  buttonLocation   String   // floating, header, hero, service_card, job_detail, employer, recruitment, footer, contact
+  pagePath         String
+  entityType       String?  // SERVICE, JOB, EMPLOYER, GENERAL
+  entityId         String?
+  prefilledContext String?
+  utmSource        String?
+  createdAt        DateTime @default(now())
+
+  @@index([buttonLocation])
+  @@index([createdAt])
+}
+
+model ConsentRecord {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email       String
+  consentType String   // ACCOUNT_PRIVACY, APPLICATION_SHARING, SERVICE_PROCESSING, MARKETING_ALERTS
+  consentText String   @db.Text
+  granted     Boolean  @default(true)
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+}
+
+model DeletionRequest {
+  id            String    @id @default(cuid())
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email         String
+  reason        String?   @db.Text
+  status        String    @default("PENDING") // PENDING, PROCESSING, COMPLETED
+  processedById String?
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String   @db.Text
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+model ApprovedJobFeed {
+  id          String    @id @default(cuid())
+  name        String
+  provider    String    // ARBEITNOW, REMOTIVE, JOOBLE, ADZUNA, PARTNER_XML
+  endpointUrl String
+  isEnabled   Boolean   @default(false)
+  autoApprove Boolean   @default(false) // Strict rule: defaults to false (moderation queue)
+  lastSyncAt  DateTime?
+  lastCount   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
