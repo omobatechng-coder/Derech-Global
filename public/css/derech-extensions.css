@@ -107,6 +107,11 @@
   transform: translateY(-2px);
   box-shadow: 0 12px 28px rgba(37, 211, 102, 0.45);
 }
+/* Keep sticky scrolled navbar cleanly above hero search box and overlapping cards */
+.ftco-navbar-light.scrolled {
+  z-index: 980 !important;
+}
+
 /* High-contrast active nav link over transparent hero gradient (Skillhunt #fdab44 accent) */
 .ftco-navbar-light:not(.scrolled) .navbar-nav > .nav-item.active > a.nav-link {
   color: #fdab44 !important;
