@@ -640,6 +640,82 @@ async function main() {
     if (!exists) await prisma.faqItem.create({ data: faq });
   }
 
+  // 13. Optional Dedicated Preview Test Accounts (Part 23.3 — enabled only when SEED_PREVIEW_ACCOUNTS=true)
+  if (process.env.SEED_PREVIEW_ACCOUNTS === 'true') {
+    const candidateRole = await prisma.role.findUniqueOrThrow({ where: { key: 'CANDIDATE' } });
+    const employerRole = await prisma.role.findUniqueOrThrow({ where: { key: 'EMPLOYER' } });
+
+    const testCandEmail = 'candidate.test@derechglobal.com';
+    const testCandHash = await bcrypt.hash('CandidateTest!2026', 12);
+    const testCand = await prisma.user.upsert({
+      where: { email: testCandEmail },
+      update: {},
+      create: {
+        email: testCandEmail,
+        passwordHash: testCandHash,
+        fullName: 'Preview Test Candidate',
+        phone: '+2348000000101',
+        roleId: candidateRole.id,
+        emailVerified: true,
+        isActive: true,
+      },
+    });
+    await prisma.candidateProfile.upsert({
+      where: { userId: testCand.id },
+      update: {},
+      create: {
+        userId: testCand.id,
+        headline: 'Preview Test Professional — Lagos, Nigeria',
+        bio: 'Dedicated test candidate account for inspecting Derech Global candidate portal workflows.',
+        country: 'Nigeria',
+        state: 'Lagos',
+        city: 'Ikeja',
+        highestQualification: 'BSc',
+        yearsExperience: 3,
+        skills: ['Project Management', 'Data Analysis', 'Communication'],
+        preferredLocations: ['Lagos', 'Abuja', 'Remote'],
+        preferredTypes: ['FULL_TIME', 'REMOTE'],
+        profileCompletionPct: 75,
+        shareConsentGiven: true,
+        shareConsentAt: new Date(),
+      },
+    });
+
+    const testEmpEmail = 'employer.test@derechglobal.com';
+    const testEmpHash = await bcrypt.hash('EmployerTest!2026', 12);
+    const testEmp = await prisma.user.upsert({
+      where: { email: testEmpEmail },
+      update: {},
+      create: {
+        email: testEmpEmail,
+        passwordHash: testEmpHash,
+        fullName: 'Preview Test Employer',
+        phone: '+2348000000202',
+        roleId: employerRole.id,
+        emailVerified: true,
+        isActive: true,
+      },
+    });
+    await prisma.employerProfile.upsert({
+      where: { userId: testEmp.id },
+      update: {},
+      create: {
+        userId: testEmp.id,
+        companyName: 'Derech Preview Test Employer',
+        slug: 'derech-preview-test-employer',
+        industry: 'Business Services',
+        companySize: '11-50 employees',
+        country: 'Nigeria',
+        state: 'Lagos',
+        city: 'Victoria Island',
+        description: 'Dedicated test employer account for inspecting the Derech Global Employer Portal.',
+        verificationStatus: 'VERIFIED',
+        verifiedAt: new Date(),
+      },
+    });
+    console.log('Seeded dedicated Preview Test Candidate & Employer accounts.');
+  }
+
   console.log('Derech Global database seeded cleanly!');
 }
 

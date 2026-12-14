@@ -60,7 +60,7 @@ export async function GET(
       return NextResponse.json({ error: 'Forbidden: you are not authorised to access this private document.' }, { status: 403 });
     }
 
-    const buf = await readPrivateFile(record.storedKey);
+    const buf = await readPrivateFile(record.storedKey, record.data);
     return new NextResponse(new Uint8Array(buf), {
       status: 200,
       headers: {

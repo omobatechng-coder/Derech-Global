@@ -6,11 +6,11 @@ import { prisma } from './prisma';
 const STORAGE_DIR = path.resolve(process.cwd(), process.env.FILE_STORAGE_DIR || './storage/private');
 
 const ALLOWED_MIME_TYPES: Record<string, { ext: string; magic?: number[][] }> = {
-  'application/pdf': { ext: '.pdf', magic: [[0x25, 0x50, 0x44, 0x46]] }, // %PDF
+  'application/pdf': { ext: '.pdf', magic: [[0x25, 0x50, 0x44, 0x46]] },
   'application/msword': { ext: '.doc', magic: [[0xd0, 0xcf, 0x11, 0xe0]] },
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': {
     ext: '.docx',
-    magic: [[0x50, 0x4b, 0x03, 0x04]], // PK..
+    magic: [[0x50, 0x4b, 0x03, 0x04]],
   },
   'image/png': { ext: '.png', magic: [[0x89, 0x50, 0x4e, 0x47]] },
   'image/jpeg': { ext: '.jpg', magic: [[0xff, 0xd8, 0xff]] },
@@ -53,10 +53,13 @@ export async function savePrivateFile(params: {
     throw new Error('File signature does not match declared file type.');
   }
 
-  await fs.mkdir(STORAGE_DIR, { recursive: true });
   const storedKey = `${Date.now()}-${crypto.randomUUID()}${ALLOWED_MIME_TYPES[mime].ext}`;
-  const fullPath = path.join(STORAGE_DIR, storedKey);
-  await fs.writeFile(fullPath, buffer);
+  try {
+    await fs.mkdir(STORAGE_DIR, { recursive: true });
+    await fs.writeFile(path.join(STORAGE_DIR, storedKey), buffer);
+  } catch {
+    // Cloud ephemeral filesystem optional; binary persisted safely in PostgreSQL below
+  }
 
   const safeOriginal = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
 
@@ -70,11 +73,15 @@ export async function savePrivateFile(params: {
       entityType,
       entityId: entityId ?? null,
       isPrivate: true,
+      data: new Uint8Array(buffer),
     },
   });
 }
 
-export async function readPrivateFile(storedKey: string): Promise<Buffer> {
+export async function readPrivateFile(storedKey: string, dbBytes?: Uint8Array | Buffer | null): Promise<Buffer> {
+  if (dbBytes && dbBytes.length > 0) {
+    return Buffer.from(dbBytes);
+  }
   const safeKey = path.basename(storedKey);
   const fullPath = path.join(STORAGE_DIR, safeKey);
   return fs.readFile(fullPath);

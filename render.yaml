@@ -1,0 +1,30 @@
+databases:
+  - name: derech-global-db
+    plan: free
+    region: frankfurt
+    databaseName: derech_global
+    user: derech
+
+services:
+  - type: web
+    name: derech-global-preview
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build
+    startCommand: npm run start:cloud
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: IS_PREVIEW_STAGING
+        value: "true"
+      - key: SEED_PREVIEW_ACCOUNTS
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: derech-global-db
+          property: connectionString

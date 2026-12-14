@@ -103,6 +103,7 @@ model StoredFile {
   entityType   String   // CANDIDATE_CV, CANDIDATE_CERT, EMPLOYER_CAC, SERVICE_INPUT, SERVICE_DELIVERABLE, PAYMENT_RECEIPT
   entityId     String?
   isPrivate    Boolean  @default(true)
+  data         Bytes?
   createdAt    DateTime @default(now())
 
   @@index([entityType, entityId])
